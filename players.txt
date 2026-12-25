@@ -1,5 +1,6 @@
-# Players to train on, one per line: the 10 with the most games in 2022-23 and 2023-24.
-# Any of the 20 players in data/nba.sqlite works. Re-run `nba-points-train --write` after a change.
+# Players whose results are also reported separately, one per line.
+# These 10 had the most games in the first version's data (2022-23 and 2023-24).
+# The model trains on the whole league either way. Re-run `nba-points-train --write` after a change.
 Anthony Edwards
 Jayson Tatum
 Nikola Jokic

@@ -4,182 +4,182 @@ Read this with the code open next to it. The numbers are from [results/metrics.m
 
 ## The short version
 
-1. Take 1,436 past games for 10 players.
-2. For each game, describe what was known **before** it started: recent form, rest, home or away, and
-   who is out on both teams.
-3. Train models to turn that description into a points prediction.
-4. Choose the best model using older games only.
-5. Score it on newer games it never saw, next to simple averages.
-6. Outcome: the model is level with a 20-game average and slightly worse than the season average.
-   Adding who is out helped a little, not enough to change that.
+1. Take every player in every NBA regular-season game from 2016-17 to 2024-25.
+2. For each one, describe what was known **before** the game: recent form, role, rest, opponent, and who
+   is out on both teams.
+3. Train one model to forecast tonight's minutes, and a second to turn everything into points.
+4. Make every choice using seasons up to 2023-24.
+5. Score 2024-25 once, next to simple averages.
+6. Outcome: the model misses by 4.51 points. The strongest simple average misses by 4.66, so the model is
+   3.3% better.
 
 ## Step 1: Ask a question that can fail
 
 "Predict next-game points" always produces some number. The useful question is whether a trained model
-is better than what you could do on paper, which is averaging the player's recent games. Those averages
-are the **baselines**. Without them, "misses by 6.22 points" means nothing.
+beats what you could do on paper, which is averaging the player's earlier games. Those averages are the
+**baselines**. Without them, "misses by 4.51 points" means nothing.
 
-The score is **MAE**, mean absolute error: how many points the prediction misses by, averaged over
-games. Predicting 25 when the player scores 31 is a miss of 6.
+The main score is **MAE**, mean absolute error: how many points the prediction misses by, averaged over
+games. Predicting 25 when the player scores 31 is a miss of 6. **RMSE** is reported too. It punishes big
+misses more, and the model wins on both.
 
-## Step 2: Choose the data (`players.txt`)
+There are five baselines: the last 5, 10 and 20 games, the season so far, and a **recency-weighted**
+average where a game counts half as much every 8 games back. The last one is the strongest.
 
-The 10 players are the ones with the most games in the database. Choosing by amount of data matters:
-picking players the model happens to do well on would make the result look better than it is.
+## Step 2: Why the first version wasn't enough
 
-## Step 3: Build features (`features.py`)
+The first version trained on 1,436 games from 10 stars. It tied a 20-game average, and adding who was
+injured barely helped. Two things were holding it back:
 
-A **feature** is one input number. Each game becomes a row. The first 22 describe the player's
-form and the setting:
+- **Too few games.** Useful effects are small. A model needs many examples to tell them from luck.
+- **It ignored minutes.** Points depend heavily on time on the court, and that changes from night to night.
 
-| group | features | why |
+## Step 3: Get more data (`data.py`)
+
+The new source has box scores for the whole league. The code keeps regular-season games between NBA teams.
+It drops playoffs, All-Star games and the NBA Cup final, which doesn't count in the statistics. It also
+drops players listed as injured, and marks healthy players who never came off the bench as `unused`.
+
+To check the new source, all 2,586 game logs from the first version (NBA.com data) were looked up in it.
+Every one was there, with the same points and shots.
+
+## Step 4: Build features (`features.py`, `availability.py`)
+
+A **feature** is one input number. Each player-game becomes a row:
+
+| group | examples | why |
 |---|---|---|
-| scoring form | average of the last 3, 5, 10 and 20 games, season, all games, and a recency-weighted average | the strongest signal |
-| spread | how much the last 10 games varied | steady or streaky |
-| opportunity | recent minutes, shots, free throws, threes | points need shots |
-| efficiency | true shooting over 20 games | points per shot |
-| tonight | home or away, days of rest, back-to-back, game number in the season | context |
-| opponent | whether these players usually beat their own form against this team | defense |
+| scoring form | averages over 3, 5, 10 and 20 games, season, career | the strongest signal |
+| role | recent minutes, how often he starts, shots, free throws, games with this team | opportunity |
+| efficiency | true shooting, points per minute | what he does with it |
+| tonight | home or away, rest, back-to-back, how opponents fare against this team | context |
+| who is out | usual points and minutes of missing teammates, missing teammates at his position, missing opponents | someone has to take those shots |
 
-Two details:
+A player is **out** if he played for the team in its last 15 games but isn't listed for this one. How much
+that matters is his own average in earlier games. A healthy player the coach didn't use counts as
+available, because nobody could know that beforehand.
 
-- **The season average is blended.** One game into a season, an average means little, so it starts from
-  the last 20 games and shifts to the season's own games as they arrive. The 20-game average counts as
-  5 games in that blend.
-- **A player's first 5 games are dropped**, because there is no history to describe. That leaves 1,386 rows.
-
-## Step 4: Add who is out (`availability.py`)
-
-If a co-star is out, someone has to take those shots. The first version of this project couldn't see
-that, so this step adds it.
-
-NBA box scores mostly leave out players who were ruled out. So absences are worked out: a player is
-**out** if they played for the team in its last 15 games but not in this one. How much they matter is
-their own average over up to 20 earlier games. For each game that gives 9 more features:
-
-- usual points and minutes of everyone out on the player's team, and the biggest scorer out
-- how different that is from the player's last 20 games, since those averages already include past absences
-- the same three totals for the opponent
-- how many games in a row the player just missed
-
-Three decisions to know:
-
-- **Assumption:** who sat out was known before tip-off. Teams publish injury reports and inactive lists
-  beforehand, but we use who really sat, so a "questionable" player counts as already decided. That is
-  slightly generous to the model.
-- **Healthy but unused players count as available.** A coach's decision not to use someone can't be known
-  before the game.
-- **After 15 games a player stops counting as out.** By then teammates' averages already reflect it.
-
-The effect is real but small. In the training-period games of all 20 players, when a teammate who usually
-scores over 20 was out, players beat their season average by about 1.9 points. Predictions miss by over 6,
-and that situation was only 1 game in 6.
+A player's first 5 games are dropped, because there is no history to describe.
 
 ## Step 5: Prevent leakage
 
-**Leakage** is when a feature contains information from the game being predicted or a later one. The
-model then looks brilliant in testing and fails in real use. It is the most common way projects like
-this report a false result.
+**Leakage** is when a feature contains information from the game being predicted or a later one. The model
+then looks brilliant in testing and fails in real use.
 
-The defense is the `shift(1)` in `past()`: every column moves down one game before any averaging, so a
-row can only see earlier games. Opponent numbers move by date instead, because two of our players can
-face the same team on the same night.
+The defense is `shift(1)`: every column moves down one game before any averaging, so a row can only see
+earlier games. Opponent numbers move by date instead, because many players face the same team on one night.
 
-A test proves it. It scrambles every box score from 1 February 2024 onwards, rebuilds the features, and
-checks that no feature up to and including that date changed. It keeps who played, because that is the
-one thing assumed known in advance.
+A test proves it. It scrambles every box score from 1 February 2025 onwards, rebuilds the features, and
+checks that nothing up to and including that date changed.
 
-## Step 6: Split by time (`model.py`)
+**The one assumption:** who sat out is treated as known before tip-off. Teams publish injury reports and
+inactive lists, so that is usually true, but late decisions make it slightly generous to the model.
 
-- **Development games**, before 15 January 2024: 1,000 rows. All choices are made here.
-- **Test games**, from that date on: 386 rows. Used only for scoring.
+## Step 6: Forecast tonight's minutes (`MinutesModel`)
 
-A random split would be wrong. It would train on March games to predict February ones, which you can't
-do in real life.
+If a team's starting center is out, his backup may go from 15 minutes to 30. An average of past games
+can't see that coming. The first model can: it looks at role, rest and who is missing, and forecasts
+minutes. In 2024-25 it missed by 4.60 minutes, against 5.13 for the average of the last 5 games.
 
-Within development, there are four rounds. Each trains on everything before a date and scores the
-next stretch, so choosing a model also imitates predicting the future.
+The points model then gets the forecast, how far it is from the player's season average, and the forecast
+times his points per minute.
 
-## Step 7: Train and choose
+**A trap avoided here.** If the minutes model forecast the same games it learned from, its forecasts would
+look too good, and the points model would trust them too much. So each training season is forecast by a
+model that never saw that season. This is called **out-of-fold** prediction.
 
-The models learn the **adjustment** to the player's season average instead of raw points. If they find
-nothing useful, they fall back to the season average.
+## Step 7: Split by time and choose (`model.py`)
 
-Three model types were tried:
+| seasons | used for |
+|---|---|
+| 2016-17 to 2021-22 | training only |
+| 2022-23 and 2023-24 | choosing: each is predicted from the seasons before it |
+| 2024-25 | the final score, once |
+
+A random split would be wrong. It would train on March games to predict February ones, which you can't do
+in real life.
+
+Two kinds of points model were compared, each with three lists of inputs:
 
 - **ridge regression:** a weighted sum of the features, with large weights penalized
-- **random forest:** the average of 400 decision trees
-- **gradient boosting:** small trees, each correcting the previous ones
+- **gradient boosting:** many small decision trees, each correcting the ones before
 
-Each was tried with three lists of inputs. The best development result for each list:
+Both learn the **adjustment** to the player's season average, not raw points. Best result per list on the
+two choosing seasons:
 
-| inputs | best model | development MAE |
+| inputs | best model | MAE |
 |---|---|---|
-| availability, home/away, back-to-back | random forest | **6.489** |
-| form and availability | ridge | 6.523 |
-| form only | ridge | 6.531 |
-| *(season average, no model)* | | 6.491 |
+| form, availability and minutes forecast | ridge | **4.466** |
+| form and availability | ridge | 4.480 |
+| form only | ridge | 4.556 |
+| *(strongest simple average)* | | 4.648 |
 
-The shortest list won. The form features mostly repeat what the season average already says, and with
-about 1,000 rows extra columns give a model more chances to learn noise (**overfitting**). The winner only
-just edges out the season average here, so a big win on the test games was never likely.
+The simpler model won, narrowly. After the features are built, most of what's left to learn is a set of
+small effects that add up, and a weighted sum handles that well.
 
-## Step 8: The final score
+**A shortcut not taken.** Scores are lopsided: a few huge games pull the average up. A model trained to
+minimize the absolute miss would aim lower and get a better MAE without knowing anything more. These
+models are trained on squared error, so they aim at the average, the same target the baselines have.
 
-| predictor | training players, later games | players it never trained on, later games |
+## Step 8: The final score, 2024-25
+
+| predictor | every player | regulars, 20+ minutes | the 10 in `players.txt` |
+|---|---|---|---|
+| **model** | **4.506** | **5.132** | **6.303** |
+| recency-weighted average | 4.660 | 5.271 | 6.443 |
+| season average so far | 4.691 | 5.310 | 6.385 |
+| last 20 games | 4.723 | 5.343 | 6.529 |
+| last 10 games | 4.745 | 5.381 | 6.630 |
+| last 5 games | 4.870 | 5.547 | 6.805 |
+
+**How sure is that?** For every player, the gain over the strongest average is 3.3%, with a 95% interval of
+2.8% to 3.8%. The interval comes from a **bootstrap**: redraw the players at random with repeats,
+recompute, and do it 2,000 times. Whole players are redrawn because one player's games resemble each other.
+
+For the 10 stars the gain over the recency-weighted average is 2.2% (1.0% to 3.4%). Over their season
+average it is 1.3%, and that interval touches zero. Stars have steady minutes, so there is less for the
+model to add, and their scores swing more, so every method misses by more.
+
+**Where the gain comes from**, on every player in 2024-25:
+
+| inputs | MAE | gain over the strongest average |
 |---|---|---|
-| season average so far | 6.195 | 6.504 |
-| **chosen model** | **6.223** | **6.539** |
-| last 20 games | 6.248 | 6.506 |
-| last 10 games | 6.313 | 6.689 |
-| last 5 games | 6.492 | 7.074 |
+| form | 4.588 | 1.5% |
+| + who is out | 4.519 | 3.0% |
+| + minutes forecast | 4.506 | 3.3% |
 
-**Why two groups?** The 386 test games were already scored once, by the first version without
-availability (it missed by 6.251). Looking at the same test games twice makes them a little less
-trustworthy, because each look is another chance to get lucky. So the model was also scored on 355 later
-games from the other 10 players in the database, whose later games had not been scored before. Both
-groups agree: no gain over the season average.
+About half comes from combining form features well and about half from knowing who is out. The separate
+minutes forecast adds a little on top, because the points model can already see most of the same inputs.
 
-**How sure is that?** Against the 20-game average, the 95% interval for the improvement runs from -2.4% to
-+2.8% on the first group and from -3.6% to +1.8% on the second. Both include zero, so there is no evidence
-of a real difference. The interval comes from a **bootstrap**: redraw the 10 players at random with
-repeats, recompute, and do it 5,000 times. Whole players are redrawn because one player's games resemble
-each other.
+## Step 9: What the tests cover (`tests/test_points.py`)
 
-**A caveat about history.** Early development comparisons used all 20 players, on games before 15 January
-2024 only. Predicting the adjustment to the season average was chosen at that stage.
-
-## Step 9: Why the model didn't win
-
-- **Most of the miss is luck.** Even each player's own average over the test games, known only in
-  hindsight, misses by 6.06 (6.24 for the other group). The season average is already close to that.
-- **Form features repeat each other.** Minutes, shots and recent points all say how much this player
-  usually scores.
-- **Availability is real but thin.** It matters by a couple of points in a minority of games, which is
-  easily lost under swings of 6 or more.
-
-## Step 10: What the tests cover (`tests/test_points.py`)
-
-Leakage; averages against a hand calculation; who counts as out, on a small made-up team and on a known
-real absence; training dates always before scored dates; no missing
-values; the player list controlling the data; and bad input to the prediction command being rejected.
+The data file is complete; other competitions and injured players are removed; no leakage; averages match a
+hand calculation; who counts as out, on a made-up team and a known real absence; choices only use earlier
+seasons; the minutes forecast never sees the minutes it predicts; and bad input is rejected.
 
 ## Explaining it to someone
 
-> I built a next-game points model on about 1,400 game logs. I split by date, wrote a test for leakage,
-> and compared ridge, random forest and gradient boosting against rolling averages. It only tied a
-> 20-game average, so I added who was out on both teams. That helped slightly and still didn't beat the
-> season average, on the original players or on ten the model had never seen. Most of the error is
-> game-to-game randomness, so in practice I'd use the average.
+> I built a model that predicts a player's next-game points. My first version used 1,400 games from ten
+> stars and only tied a rolling average, so I worked out why: too little data, and no sense of how long a
+> player would be on the court. I rebuilt it on 195,000 player-games from the whole league, added who was
+> injured, and trained a first model to forecast minutes that feeds the points model. I chose everything on
+> older seasons and tested once on 2024-25. It beat a 20-game average by 4.6% and the strongest average I
+> could find by 3.3%.
 
 Questions you may get:
 
-- **Why report a model that didn't win?** Knowing that a simple rule is enough saves building and
-  maintaining something more complex. The method that shows it is the same one that would show a win.
-- **Why not quote the 4.1% gain over the 5-game average?** It's true, but a 20-game average gets nearly
-  the same gain with no model.
-- **Is using who sat out cheating?** Only if it wasn't known beforehand. It usually is, and the assumption
-  is written down. It also favors the model, and the model still didn't win.
-- **How does this relate to inspection data?** The setup carries over: predict the next reading from
-  past readings, use only what was known at the time, split by date, and compare with a simple rule such
-  as "same as last time" before trusting a model.
+- **Is 3.3% good?** It's small in points, about 0.15 per game, because most of a single game is chance. It
+  is reliable: it holds across 25,697 player-games and on both error measures.
+- **Which baseline should you quote?** Name it whenever you give a number. The gain is 4.6% over a 20-game
+  average and 3.3% over the strongest one.
+- **Did you look at the test season while building?** No model was scored on it until the choices were
+  fixed. The one overlap is that the data file contains it, so the cleaning code was checked on it.
+- **Is using who sat out cheating?** Only if it wasn't known beforehand. It usually is. Without it the model
+  still wins, by 1.5%.
+- **Why did the simple model win?** The features already do the hard work, and the remaining effects are
+  small and mostly add up.
+- **What would you do next?** Compare against sportsbook lines, which already include injuries and expected
+  minutes.
+- **How does this relate to inspection data?** The setup carries over: predict the next reading from past
+  ones, use only what was known at the time, test on later data, and compare with a simple rule such as
+  "same as last time" before trusting a model.

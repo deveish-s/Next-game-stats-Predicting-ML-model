@@ -1,94 +1,100 @@
 # Next-game points model
 
-Written by `nba-points-train --write`. MAE is the average miss in points; lower is better.
+Written by `nba-points-train --write`. MAE is the average miss in points; lower is better. RMSE weighs big misses more.
 
-- 10 players: Anthony Edwards, Bam Adebayo, Giannis Antetokounmpo, Jalen Brunson, James Harden, Jayson Tatum, Klay Thompson, Luka Doncic, Nikola Jokic, Shai Gilgeous-Alexander
-- 1436 game logs, 1386 usable after dropping each player's first few games
-- trained on 1000 games before 2024-01-15; 386 later games held out for the test
-- chosen on development folds: `availability` + `random_forest(min_leaf=60)`, best rolling window `pts_avg_20`
+- trained on 195,288 player-games, 1,140 players, 2016-17 to 2023-24
+- tested on 2024-25, which played no part in any choice
+- chosen on 2022-23 and 2023-24: ridge with form + availability + minutes forecast; strongest simple average `pts_ewm`
 
-## Development folds (used to choose)
+## Validation seasons (used to choose, 51,203 player-games)
 
 | inputs | predictor | MAE |
 |---|---|---|
-| availability | random_forest(min_leaf=60) | 6.489 |
-| baseline | pts_avg_season | 6.491 |
-| availability | ridge(alpha=1000) | 6.499 |
-| availability | ridge(alpha=3000) | 6.499 |
-| availability | ridge(alpha=10000) | 6.506 |
-| availability | ridge(alpha=300) | 6.516 |
-| availability | random_forest(min_leaf=30) | 6.520 |
-| form+availability | ridge(alpha=10000) | 6.523 |
-| form | ridge(alpha=10000) | 6.531 |
-| availability | ridge(alpha=100) | 6.537 |
-| form+availability | ridge(alpha=3000) | 6.544 |
-| baseline | pts_avg_20 | 6.548 |
-| form | ridge(alpha=3000) | 6.559 |
-| availability | random_forest(min_leaf=10) | 6.567 |
-| form+availability | random_forest(min_leaf=60) | 6.570 |
-| form+availability | random_forest(min_leaf=30) | 6.573 |
-| availability | gradient_boosting(loss=squared_error, depth=2) | 6.581 |
-| form+availability | ridge(alpha=1000) | 6.581 |
-| availability | gradient_boosting(loss=absolute_error, depth=2) | 6.585 |
-| form | random_forest(min_leaf=30) | 6.589 |
-| form | random_forest(min_leaf=60) | 6.589 |
-| form | gradient_boosting(loss=absolute_error, depth=2) | 6.595 |
-| form | ridge(alpha=1000) | 6.598 |
-| form | random_forest(min_leaf=10) | 6.601 |
-| form+availability | random_forest(min_leaf=10) | 6.602 |
-| form+availability | gradient_boosting(loss=absolute_error, depth=3) | 6.603 |
-| form+availability | gradient_boosting(loss=absolute_error, depth=2) | 6.604 |
-| form+availability | gradient_boosting(loss=squared_error, depth=3) | 6.609 |
-| availability | gradient_boosting(loss=squared_error, depth=3) | 6.612 |
-| form | gradient_boosting(loss=absolute_error, depth=3) | 6.626 |
-| form | gradient_boosting(loss=squared_error, depth=2) | 6.629 |
-| form+availability | gradient_boosting(loss=squared_error, depth=2) | 6.633 |
-| form+availability | ridge(alpha=300) | 6.643 |
-| availability | gradient_boosting(loss=absolute_error, depth=3) | 6.643 |
-| form | ridge(alpha=300) | 6.657 |
-| form | gradient_boosting(loss=squared_error, depth=3) | 6.659 |
-| baseline | pts_avg_10 | 6.688 |
-| form+availability | ridge(alpha=100) | 6.719 |
-| form | ridge(alpha=100) | 6.725 |
-| baseline | pts_avg_5 | 7.158 |
-| baseline | pts_avg_3 | 7.535 |
+| form + availability + minutes forecast | ridge | 4.466 |
+| form + availability + minutes forecast | gradient boosting, 15 leaves | 4.480 |
+| form + availability | ridge | 4.480 |
+| form + availability + minutes forecast | gradient boosting, 31 leaves | 4.481 |
+| form + availability + minutes forecast | gradient boosting, 7 leaves | 4.483 |
+| form + availability | gradient boosting, 31 leaves | 4.485 |
+| form + availability | gradient boosting, 15 leaves | 4.489 |
+| form + availability | gradient boosting, 7 leaves | 4.501 |
+| form | ridge | 4.556 |
+| form | gradient boosting, 31 leaves | 4.560 |
+| form | gradient boosting, 15 leaves | 4.564 |
+| form | gradient boosting, 7 leaves | 4.572 |
+| simple average | pts_ewm | 4.648 |
+| simple average | pts_avg_season | 4.667 |
+| simple average | pts_avg_20 | 4.713 |
+| simple average | pts_avg_10 | 4.725 |
+| simple average | pts_avg_5 | 4.834 |
 
-## Held-out later games, same players
+Minutes forecast: misses by 4.669 minutes, against 5.190 for `minutes_avg_5`.
 
-| predictor | MAE | model's reduction |
-|---|---|---|
-| **chosen model** | **6.223** | |
-| pts_avg_3 | 6.985 | 10.9% |
-| pts_avg_5 | 6.492 | 4.1% |
-| pts_avg_10 | 6.313 | 1.4% |
-| pts_avg_20 | 6.248 | 0.4% |
-| pts_avg_season | 6.195 | -0.5% |
+## Test season, 2024-25
 
-- For scale: a player's own average over these 386 games, known only in hindsight, still misses by 6.057.
-- Against `pts_avg_20`: 95% interval for the reduction -2.4% to 2.8% (bootstrap over players), better for 5 of 10 players.
-- Against `pts_avg_season`: 95% interval for the reduction -2.1% to 0.8% (bootstrap over players), better for 5 of 10 players.
+### Every player: 25,697 player-games, 555 players
 
-Best development model for each set of inputs, on the same games:
+| predictor | MAE | RMSE | model's MAE reduction | 95% interval |
+|---|---|---|---|---|
+| **model** | **4.506** | **5.876** | | |
+| pts_avg_5 | 4.870 | 6.408 | 7.5% | 7.0% to 8.0% |
+| pts_avg_10 | 4.745 | 6.214 | 5.0% | 4.5% to 5.6% |
+| pts_avg_20 | 4.723 | 6.180 | 4.6% | 4.0% to 5.2% |
+| pts_ewm | 4.660 | 6.097 | 3.3% | 2.8% to 3.8% |
+| pts_avg_season | 4.691 | 6.158 | 3.9% | 3.4% to 4.5% |
 
-| inputs | model | MAE |
-|---|---|---|
-| form | ridge(alpha=10000) | 6.251 |
-| form+availability | ridge(alpha=10000) | 6.238 |
-| availability | random_forest(min_leaf=60) | 6.223 |
+### Regulars (20+ minutes): 15,751 player-games, 348 players
 
-## Held-out later games, players the model never trained on
+| predictor | MAE | RMSE | model's MAE reduction | 95% interval |
+|---|---|---|---|---|
+| **model** | **5.132** | **6.545** | | |
+| pts_avg_5 | 5.547 | 7.093 | 7.5% | 6.9% to 8.1% |
+| pts_avg_10 | 5.381 | 6.843 | 4.6% | 4.1% to 5.2% |
+| pts_avg_20 | 5.343 | 6.786 | 3.9% | 3.4% to 4.5% |
+| pts_ewm | 5.271 | 6.708 | 2.6% | 2.2% to 3.1% |
+| pts_avg_season | 5.310 | 6.766 | 3.3% | 2.8% to 3.9% |
 
-Cade Cunningham, Devin Booker, Donovan Mitchell, Draymond Green, Kevin Durant, LeBron James, Stephen Curry, Tyrese Haliburton, Tyrese Maxey, Victor Wembanyama
+### The players in players.txt: 708 player-games, 10 players
 
-| predictor | MAE | model's reduction |
-|---|---|---|
-| **chosen model** | **6.539** | |
-| pts_avg_3 | 7.406 | 11.7% |
-| pts_avg_5 | 7.074 | 7.6% |
-| pts_avg_10 | 6.689 | 2.2% |
-| pts_avg_20 | 6.506 | -0.5% |
-| pts_avg_season | 6.504 | -0.5% |
+| predictor | MAE | RMSE | model's MAE reduction | 95% interval |
+|---|---|---|---|---|
+| **model** | **6.303** | **8.147** | | |
+| pts_avg_5 | 6.805 | 8.761 | 7.4% | 5.4% to 9.4% |
+| pts_avg_10 | 6.630 | 8.462 | 4.9% | 3.8% to 6.1% |
+| pts_avg_20 | 6.529 | 8.338 | 3.5% | 1.8% to 5.4% |
+| pts_ewm | 6.443 | 8.273 | 2.2% | 1.0% to 3.4% |
+| pts_avg_season | 6.385 | 8.212 | 1.3% | -0.0% to 2.7% |
 
-- For scale: a player's own average over these 355 games, known only in hindsight, still misses by 6.238.
-- Against `pts_avg_20`: 95% interval for the reduction -3.6% to 1.8% (bootstrap over players), better for 4 of 10 players.
-- Against `pts_avg_season`: 95% interval for the reduction -2.4% to 1.1% (bootstrap over players), better for 3 of 10 players.
+### What each set of inputs adds
+
+| inputs | every player | regulars (20+ minutes) | the players in players.txt |
+|---|---|---|---|
+| form | 4.588 | 5.186 | 6.336 |
+| form + availability | 4.519 | 5.145 | 6.320 |
+| form + availability + minutes forecast | 4.506 | 5.132 | 6.303 |
+
+### Minutes forecast
+
+| predictor | MAE in minutes |
+|---|---|
+| model | 4.599 |
+| minutes_avg_5 | 5.129 |
+| minutes_avg_10 | 5.197 |
+| minutes_avg_20 | 5.381 |
+| minutes_ewm | 5.194 |
+| minutes_avg_season | 5.325 |
+
+### Each player in players.txt
+
+| player | games | model MAE | pts_ewm MAE |
+|---|---|---|---|
+| Anthony Edwards | 79 | 7.35 | 7.33 |
+| Bam Adebayo | 78 | 5.37 | 5.51 |
+| Giannis Antetokounmpo | 67 | 5.62 | 5.70 |
+| Jalen Brunson | 65 | 7.49 | 7.86 |
+| James Harden | 79 | 5.53 | 5.84 |
+| Jayson Tatum | 72 | 6.50 | 6.55 |
+| Klay Thompson | 72 | 5.65 | 5.80 |
+| Luka Doncic | 50 | 6.74 | 7.09 |
+| Nikola Jokic | 70 | 7.24 | 7.30 |
+| Shai Gilgeous-Alexander | 76 | 5.85 | 5.85 |

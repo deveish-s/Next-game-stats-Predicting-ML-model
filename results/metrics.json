@@ -1,187 +1,306 @@
 {
-  "players": [
-    "Anthony Edwards",
-    "Bam Adebayo",
-    "Giannis Antetokounmpo",
-    "Jalen Brunson",
-    "James Harden",
-    "Jayson Tatum",
-    "Klay Thompson",
-    "Luka Doncic",
-    "Nikola Jokic",
-    "Shai Gilgeous-Alexander"
+  "train_rows": 195288,
+  "train_players": 1140,
+  "train_seasons": [
+    2017,
+    2024
   ],
-  "game_logs": 1436,
-  "usable_rows": 1386,
-  "train_rows": 1000,
-  "test_rows": 386,
-  "test_start": "2024-01-15",
-  "dev_baseline_mae": {
-    "pts_avg_3": 7.534918276374443,
-    "pts_avg_5": 7.157503714710253,
-    "pts_avg_10": 6.68781575037147,
-    "pts_avg_20": 6.547919762258544,
-    "pts_avg_season": 6.491158981213219
-  },
-  "dev_model_mae": {
-    "form": {
-      "ridge(alpha=100)": 6.725297511828533,
-      "ridge(alpha=300)": 6.657170774005814,
-      "ridge(alpha=1000)": 6.598176937069565,
-      "ridge(alpha=3000)": 6.558695905129105,
-      "ridge(alpha=10000)": 6.5305603545932005,
-      "random_forest(min_leaf=10)": 6.600910874937828,
-      "random_forest(min_leaf=30)": 6.588653534275593,
-      "random_forest(min_leaf=60)": 6.589401917270522,
-      "gradient_boosting(loss=squared_error, depth=2)": 6.6293454006064065,
-      "gradient_boosting(loss=squared_error, depth=3)": 6.658922176570129,
-      "gradient_boosting(loss=absolute_error, depth=2)": 6.594500964241666,
-      "gradient_boosting(loss=absolute_error, depth=3)": 6.626476894935882
+  "test_season": 2025,
+  "validation": {
+    "games": 51203,
+    "baselines": {
+      "pts_avg_5": 4.833537097435697,
+      "pts_avg_10": 4.724886167384166,
+      "pts_avg_20": 4.712959352632663,
+      "pts_ewm": 4.648444140436605,
+      "pts_avg_season": 4.666538401841218
     },
-    "form+availability": {
-      "ridge(alpha=100)": 6.718785152839898,
-      "ridge(alpha=300)": 6.642766805396148,
-      "ridge(alpha=1000)": 6.580988363717714,
-      "ridge(alpha=3000)": 6.54431320972752,
-      "ridge(alpha=10000)": 6.523313411611001,
-      "random_forest(min_leaf=10)": 6.601520042678227,
-      "random_forest(min_leaf=30)": 6.572591569446534,
-      "random_forest(min_leaf=60)": 6.569884266489639,
-      "gradient_boosting(loss=squared_error, depth=2)": 6.632986534467351,
-      "gradient_boosting(loss=squared_error, depth=3)": 6.60930286537903,
-      "gradient_boosting(loss=absolute_error, depth=2)": 6.604210384311392,
-      "gradient_boosting(loss=absolute_error, depth=3)": 6.603323699148644
+    "models": {
+      "form": {
+        "ridge": 4.55610323837181,
+        "gradient boosting, 7 leaves": 4.571592775392375,
+        "gradient boosting, 15 leaves": 4.56401877698452,
+        "gradient boosting, 31 leaves": 4.560305837823382
+      },
+      "form + availability": {
+        "ridge": 4.48037526221154,
+        "gradient boosting, 7 leaves": 4.500758781318035,
+        "gradient boosting, 15 leaves": 4.489200080199269,
+        "gradient boosting, 31 leaves": 4.48472390113974
+      },
+      "form + availability + minutes forecast": {
+        "ridge": 4.4656838795984335,
+        "gradient boosting, 7 leaves": 4.4834109912200795,
+        "gradient boosting, 15 leaves": 4.48013604020273,
+        "gradient boosting, 31 leaves": 4.480758660025437
+      }
     },
-    "availability": {
-      "ridge(alpha=100)": 6.536627864599976,
-      "ridge(alpha=300)": 6.5158943316813485,
-      "ridge(alpha=1000)": 6.499236868312795,
-      "ridge(alpha=3000)": 6.499429830076527,
-      "ridge(alpha=10000)": 6.506454871583195,
-      "random_forest(min_leaf=10)": 6.566820404566192,
-      "random_forest(min_leaf=30)": 6.519621789414805,
-      "random_forest(min_leaf=60)": 6.489050011727713,
-      "gradient_boosting(loss=squared_error, depth=2)": 6.580719062636098,
-      "gradient_boosting(loss=squared_error, depth=3)": 6.612341794513127,
-      "gradient_boosting(loss=absolute_error, depth=2)": 6.585264749864917,
-      "gradient_boosting(loss=absolute_error, depth=3)": 6.643009779520014
-    }
+    "minutes_baselines": {
+      "minutes_avg_5": 5.189504521219459,
+      "minutes_avg_10": 5.24772318493243,
+      "minutes_avg_20": 5.432108618680808,
+      "minutes_ewm": 5.250836815734568,
+      "minutes_avg_season": 5.414959997057854
+    },
+    "minutes_model": 4.668882460397515
   },
   "best_per_feature_set": {
-    "form": "ridge(alpha=10000)",
-    "form+availability": "ridge(alpha=10000)",
-    "availability": "random_forest(min_leaf=60)"
+    "form": "ridge",
+    "form + availability": "ridge",
+    "form + availability + minutes forecast": "ridge"
   },
   "chosen": [
-    "availability",
-    "random_forest(min_leaf=60)"
+    "form + availability + minutes forecast",
+    "ridge"
   ],
-  "rolling_baseline": "pts_avg_20",
+  "baseline": "pts_ewm",
+  "minutes_baseline": "minutes_avg_5",
   "test": {
-    "games": 386,
-    "model_mae": 6.223020121899394,
-    "baselines": {
-      "pts_avg_3": {
-        "mae": 6.985319516407599,
-        "reduction_pct": 10.912877968111035
-      },
-      "pts_avg_5": {
-        "mae": 6.492227979274611,
-        "reduction_pct": 4.146617436026901
-      },
-      "pts_avg_10": {
-        "mae": 6.313471502590674,
-        "reduction_pct": 1.4326726691355818
-      },
-      "pts_avg_20": {
-        "mae": 6.2483160621761655,
-        "reduction_pct": 0.40484412160101124
-      },
-      "pts_avg_season": {
-        "mae": 6.194984000808199,
-        "reduction_pct": -0.4525616383761033
+    "every player": {
+      "games": 25697,
+      "players": 555,
+      "mae": 4.505763678447195,
+      "rmse": 5.876255721240287,
+      "baselines": {
+        "pts_avg_5": {
+          "mae": 4.869572323617543,
+          "rmse": 6.408107800676246,
+          "reduction_pct": 7.471059489266995,
+          "reduction_ci95": [
+            6.966129306226469,
+            8.002798861700088
+          ]
+        },
+        "pts_avg_10": {
+          "mae": 4.745261073647656,
+          "rmse": 6.213983718477085,
+          "reduction_pct": 5.047085744775693,
+          "reduction_ci95": [
+            4.49631757638512,
+            5.563929670557646
+          ]
+        },
+        "pts_avg_20": {
+          "mae": 4.723219553641243,
+          "rmse": 6.179735553291193,
+          "reduction_pct": 4.603975587508025,
+          "reduction_ci95": [
+            4.034523986247674,
+            5.174941816663741
+          ]
+        },
+        "pts_ewm": {
+          "mae": 4.660334073442593,
+          "rmse": 6.096903968638027,
+          "reduction_pct": 3.3167234914817323,
+          "reduction_ci95": [
+            2.8275255679990265,
+            3.7997507854516677
+          ]
+        },
+        "pts_avg_season": {
+          "mae": 4.690553841009857,
+          "rmse": 6.158341161749186,
+          "reduction_pct": 3.9396235247749933,
+          "reduction_ci95": [
+            3.399227553173783,
+            4.504707480694429
+          ]
+        }
       }
     },
-    "versus": {
-      "pts_avg_20": {
-        "reduction_ci95": [
-          -2.3961099906645966,
-          2.7717860685328177
-        ],
-        "players_improved": 5,
-        "players": 10
-      },
-      "pts_avg_season": {
-        "reduction_ci95": [
-          -2.0640583471361578,
-          0.8153231887377511
-        ],
-        "players_improved": 5,
-        "players": 10
+    "regulars (20+ minutes)": {
+      "games": 15751,
+      "players": 348,
+      "mae": 5.132049561213054,
+      "rmse": 6.544644004610887,
+      "baselines": {
+        "pts_avg_5": {
+          "mae": 5.5470001904640975,
+          "rmse": 7.093188714395168,
+          "reduction_pct": 7.480631242169222,
+          "reduction_ci95": [
+            6.902437532780509,
+            8.0827598101823
+          ]
+        },
+        "pts_avg_10": {
+          "mae": 5.3807592463265115,
+          "rmse": 6.8426595955389615,
+          "reduction_pct": 4.622204297344346,
+          "reduction_ci95": [
+            4.132315428107438,
+            5.181385997486776
+          ]
+        },
+        "pts_avg_20": {
+          "mae": 5.343067127196087,
+          "rmse": 6.786073898789288,
+          "reduction_pct": 3.949371418318115,
+          "reduction_ci95": [
+            3.4351053749035376,
+            4.540798393753941
+          ]
+        },
+        "pts_ewm": {
+          "mae": 5.270940904054628,
+          "rmse": 6.707536772721482,
+          "reduction_pct": 2.6350388928612856,
+          "reduction_ci95": [
+            2.211153940440258,
+            3.1269940871120046
+          ]
+        },
+        "pts_avg_season": {
+          "mae": 5.309894439471307,
+          "rmse": 6.7663791741944,
+          "reduction_pct": 3.3493109945131216,
+          "reduction_ci95": [
+            2.8156108385581233,
+            3.902744950427403
+          ]
+        }
       }
     },
-    "hindsight_mae": 6.056647044631535
+    "the players in players.txt": {
+      "games": 708,
+      "players": 10,
+      "mae": 6.30264535450362,
+      "rmse": 8.147037105063532,
+      "baselines": {
+        "pts_avg_5": {
+          "mae": 6.804802259887005,
+          "rmse": 8.761378396829427,
+          "reduction_pct": 7.379448898074559,
+          "reduction_ci95": [
+            5.448555952671609,
+            9.440742361288834
+          ]
+        },
+        "pts_avg_10": {
+          "mae": 6.630084745762711,
+          "rmse": 8.462388538350819,
+          "reduction_pct": 4.9386908888058745,
+          "reduction_ci95": [
+            3.8480634413992476,
+            6.06380870144656
+          ]
+        },
+        "pts_avg_20": {
+          "mae": 6.528813559322034,
+          "rmse": 8.33805261850311,
+          "reduction_pct": 3.464154746699488,
+          "reduction_ci95": [
+            1.7656265040956853,
+            5.380150746890796
+          ]
+        },
+        "pts_ewm": {
+          "mae": 6.442538163743058,
+          "rmse": 8.272661083306023,
+          "reduction_pct": 2.1713927909145836,
+          "reduction_ci95": [
+            0.9817847932781152,
+            3.4150278418381177
+          ]
+        },
+        "pts_avg_season": {
+          "mae": 6.3848712703280475,
+          "rmse": 8.212013617381084,
+          "reduction_pct": 1.2878241759790798,
+          "reduction_ci95": [
+            -0.03771817969982826,
+            2.7220367801740917
+          ]
+        }
+      }
+    }
   },
   "test_mae_per_feature_set": {
-    "form": 6.250919939534651,
-    "form+availability": 6.238114342597118,
-    "availability": 6.223020121899394
+    "every player": {
+      "form": 4.587742205306524,
+      "form + availability": 4.518786152180362,
+      "form + availability + minutes forecast": 4.505763678447195
+    },
+    "regulars (20+ minutes)": {
+      "form": 5.185536626399022,
+      "form + availability": 5.144523927342011,
+      "form + availability + minutes forecast": 5.132049561213054
+    },
+    "the players in players.txt": {
+      "form": 6.335527142457326,
+      "form + availability": 6.319524731573832,
+      "form + availability + minutes forecast": 6.30264535450362
+    }
   },
-  "other_players": [
-    "Cade Cunningham",
-    "Devin Booker",
-    "Donovan Mitchell",
-    "Draymond Green",
-    "Kevin Durant",
-    "LeBron James",
-    "Stephen Curry",
-    "Tyrese Haliburton",
-    "Tyrese Maxey",
-    "Victor Wembanyama"
-  ],
-  "other_players_test": {
-    "games": 355,
-    "model_mae": 6.5391222632308486,
-    "baselines": {
-      "pts_avg_3": {
-        "mae": 7.405633802816902,
-        "reduction_pct": 11.700707362230844
-      },
-      "pts_avg_5": {
-        "mae": 7.074366197183098,
-        "reduction_pct": 7.565963070520365
-      },
-      "pts_avg_10": {
-        "mae": 6.689014084507042,
-        "reduction_pct": 2.2408656848752817
-      },
-      "pts_avg_20": {
-        "mae": 6.506056338028168,
-        "reduction_pct": -0.5082329983742806
-      },
-      "pts_avg_season": {
-        "mae": 6.504445509753542,
-        "reduction_pct": -0.5331238984984665
-      }
+  "test_minutes": {
+    "model": 4.599391653354038,
+    "minutes_avg_5": 5.128544188037514,
+    "minutes_avg_10": 5.197298863248196,
+    "minutes_avg_20": 5.380615319654812,
+    "minutes_ewm": 5.193660347482535,
+    "minutes_avg_season": 5.325182359466144
+  },
+  "per_player": [
+    {
+      "name": "Anthony Edwards",
+      "games": 79,
+      "model": 7.353665348091683,
+      "baseline": 7.333900128300884
     },
-    "versus": {
-      "pts_avg_20": {
-        "reduction_ci95": [
-          -3.623898050710113,
-          1.757853585624001
-        ],
-        "players_improved": 4,
-        "players": 10
-      },
-      "pts_avg_season": {
-        "reduction_ci95": [
-          -2.449255136745141,
-          1.0640905456775034
-        ],
-        "players_improved": 3,
-        "players": 10
-      }
+    {
+      "name": "Bam Adebayo",
+      "games": 78,
+      "model": 5.365643347852615,
+      "baseline": 5.506103763382408
     },
-    "hindsight_mae": 6.238393842081064
-  }
+    {
+      "name": "Giannis Antetokounmpo",
+      "games": 67,
+      "model": 5.6184989201673625,
+      "baseline": 5.704869568119452
+    },
+    {
+      "name": "Jalen Brunson",
+      "games": 65,
+      "model": 7.4894321409074776,
+      "baseline": 7.8618982856031945
+    },
+    {
+      "name": "James Harden",
+      "games": 79,
+      "model": 5.527533864153359,
+      "baseline": 5.835671680841954
+    },
+    {
+      "name": "Jayson Tatum",
+      "games": 72,
+      "model": 6.4950170871166515,
+      "baseline": 6.5480373443321875
+    },
+    {
+      "name": "Klay Thompson",
+      "games": 72,
+      "model": 5.652841468467461,
+      "baseline": 5.795076123907173
+    },
+    {
+      "name": "Luka Doncic",
+      "games": 50,
+      "model": 6.740668789876795,
+      "baseline": 7.085913105946559
+    },
+    {
+      "name": "Nikola Jokic",
+      "games": 70,
+      "model": 7.242184471635468,
+      "baseline": 7.298898547464924
+    },
+    {
+      "name": "Shai Gilgeous-Alexander",
+      "games": 76,
+      "model": 5.8454382469489845,
+      "baseline": 5.8456892171401975
+    }
+  ]
 }
