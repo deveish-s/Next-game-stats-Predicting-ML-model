@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from nba_points import config
+from nba_points.availability import load_appearances, missing_by_team_game
 
 ROLLING_WINDOWS = (3, 5, 10, 20)
 ROLLING_BASELINES = [f"pts_avg_{w}" for w in ROLLING_WINDOWS]
@@ -32,10 +33,30 @@ FEATURES = [
     "opp_pts_vs_expected", "is_home", "rest_days", "back_to_back", "season_game_no",
 ]
 
+# Who is out tonight. "change" compares tonight with the player's own last 20 games, because
+# his averages already include the effect of anyone who was missing in those.
+AVAILABILITY = [
+    "team_out_pts", "team_out_minutes", "team_out_top_scorer",
+    "team_out_pts_change", "team_out_minutes_change",
+    "opp_out_pts", "opp_out_minutes", "opp_out_top_scorer", "own_games_missed",
+]
+
+# The three input lists the training script compares.
+FEATURE_SETS = {
+    "form": FEATURES,
+    "form+availability": FEATURES + AVAILABILITY,
+    "availability": [*AVAILABILITY, "is_home", "back_to_back"],
+}
+
 
 def read_players(path: Path | str = config.PLAYERS_PATH) -> list[str]:
     lines = (line.strip() for line in Path(path).read_text(encoding="utf-8").splitlines())
     return [line for line in lines if line and not line.startswith("#")]
+
+
+def all_players(db_path: Path | str = config.DB_PATH) -> list[str]:
+    with closing(sqlite3.connect(db_path)) as conn:
+        return [name for (name,) in conn.execute("SELECT name FROM players ORDER BY name")]
 
 
 def load_game_logs(players: list[str] | None = None, db_path: Path | str = config.DB_PATH) -> pd.DataFrame:
@@ -62,8 +83,34 @@ def _opponent_effect(df: pd.DataFrame, surprise: pd.Series) -> pd.Series:
     return df.join(effect, on=["season", "opponent", "game_date"])["effect"]
 
 
-def build_features(logs: pd.DataFrame) -> pd.DataFrame:
-    """One row per game: identifiers, FEATURES, and the target ``pts``."""
+def _own_games_missed(df: pd.DataFrame, team_games: pd.DataFrame) -> pd.Series:
+    """Team games the player sat out since his last appearance, within the same season and team."""
+    order = team_games.sort_values(["game_date", "game_id"])
+    number = order.assign(number=order.groupby(["season", "team"]).cumcount())[["game_id", "team", "number"]]
+    number = df[["game_id", "team"]].merge(number, how="left", on=["game_id", "team"])["number"]
+    gap = number.groupby([df["player_id"], df["season"], df["team"]]).diff() - 1
+    return gap.fillna(0).clip(upper=MAX_REST_DAYS)
+
+
+def _add_availability(out: pd.DataFrame, df: pd.DataFrame, appearances: pd.DataFrame) -> None:
+    missing = missing_by_team_game(appearances)
+    columns = ["out_pts", "out_minutes", "out_top_scorer"]
+    for side, team_column in {"team": "team", "opp": "opponent"}.items():
+        side_missing = df[["game_id", team_column]].merge(
+            missing, how="left", left_on=["game_id", team_column], right_on=["game_id", "team"], validate="m:1")
+        for c in columns:
+            out[f"{side}_{c}"] = side_missing[c]
+    for c in ("out_pts", "out_minutes"):
+        recent = out.groupby("player_id")[f"team_{c}"].transform(
+            lambda s: s.shift(1).rolling(20, min_periods=1).mean())
+        out[f"team_{c}_change"] = out[f"team_{c}"] - recent
+    out["own_games_missed"] = _own_games_missed(df, appearances[["season", "team", "game_date", "game_id"]]
+                                                .drop_duplicates(["game_id", "team"]))
+
+
+def build_features(logs: pd.DataFrame, appearances: pd.DataFrame | None = None) -> pd.DataFrame:
+    """One row per game: identifiers, FEATURES, AVAILABILITY, and the target ``pts``."""
+    appearances = load_appearances() if appearances is None else appearances
     df = logs.sort_values(["player_id", "game_date", "game_id"]).reset_index(drop=True)
     player = df["player_id"]
 
@@ -100,6 +147,8 @@ def build_features(logs: pd.DataFrame) -> pd.DataFrame:
     rest = df.groupby("player_id")["game_date"].diff().dt.days
     out["rest_days"] = rest.clip(upper=MAX_REST_DAYS)
     out["back_to_back"] = (rest == 1).astype(int)
+
+    _add_availability(out, df, appearances)
 
     enough_history = df.groupby("player_id").cumcount() >= MIN_HISTORY
     return out[enough_history].sort_values(["game_date", "game_id", "player_id"]).reset_index(drop=True)
