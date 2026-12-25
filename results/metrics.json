@@ -24,63 +24,164 @@
     "pts_avg_season": 6.491158981213219
   },
   "dev_model_mae": {
-    "ridge(alpha=100)": 6.725297511828533,
-    "ridge(alpha=300)": 6.657170774005814,
-    "ridge(alpha=1000)": 6.598176937069565,
-    "ridge(alpha=3000)": 6.558695905129105,
-    "ridge(alpha=10000)": 6.5305603545932005,
-    "random_forest(min_leaf=10)": 6.600910874937828,
-    "random_forest(min_leaf=30)": 6.588653534275593,
-    "random_forest(min_leaf=60)": 6.589401917270522,
-    "gradient_boosting(loss=squared_error, depth=2)": 6.6293454006064065,
-    "gradient_boosting(loss=squared_error, depth=3)": 6.658922176570129,
-    "gradient_boosting(loss=absolute_error, depth=2)": 6.594500964241666,
-    "gradient_boosting(loss=absolute_error, depth=3)": 6.626476894935882
+    "form": {
+      "ridge(alpha=100)": 6.725297511828533,
+      "ridge(alpha=300)": 6.657170774005814,
+      "ridge(alpha=1000)": 6.598176937069565,
+      "ridge(alpha=3000)": 6.558695905129105,
+      "ridge(alpha=10000)": 6.5305603545932005,
+      "random_forest(min_leaf=10)": 6.600910874937828,
+      "random_forest(min_leaf=30)": 6.588653534275593,
+      "random_forest(min_leaf=60)": 6.589401917270522,
+      "gradient_boosting(loss=squared_error, depth=2)": 6.6293454006064065,
+      "gradient_boosting(loss=squared_error, depth=3)": 6.658922176570129,
+      "gradient_boosting(loss=absolute_error, depth=2)": 6.594500964241666,
+      "gradient_boosting(loss=absolute_error, depth=3)": 6.626476894935882
+    },
+    "form+availability": {
+      "ridge(alpha=100)": 6.718785152839898,
+      "ridge(alpha=300)": 6.642766805396148,
+      "ridge(alpha=1000)": 6.580988363717714,
+      "ridge(alpha=3000)": 6.54431320972752,
+      "ridge(alpha=10000)": 6.523313411611001,
+      "random_forest(min_leaf=10)": 6.601520042678227,
+      "random_forest(min_leaf=30)": 6.572591569446534,
+      "random_forest(min_leaf=60)": 6.569884266489639,
+      "gradient_boosting(loss=squared_error, depth=2)": 6.632986534467351,
+      "gradient_boosting(loss=squared_error, depth=3)": 6.60930286537903,
+      "gradient_boosting(loss=absolute_error, depth=2)": 6.604210384311392,
+      "gradient_boosting(loss=absolute_error, depth=3)": 6.603323699148644
+    },
+    "availability": {
+      "ridge(alpha=100)": 6.536627864599976,
+      "ridge(alpha=300)": 6.5158943316813485,
+      "ridge(alpha=1000)": 6.499236868312795,
+      "ridge(alpha=3000)": 6.499429830076527,
+      "ridge(alpha=10000)": 6.506454871583195,
+      "random_forest(min_leaf=10)": 6.566820404566192,
+      "random_forest(min_leaf=30)": 6.519621789414805,
+      "random_forest(min_leaf=60)": 6.489050011727713,
+      "gradient_boosting(loss=squared_error, depth=2)": 6.580719062636098,
+      "gradient_boosting(loss=squared_error, depth=3)": 6.612341794513127,
+      "gradient_boosting(loss=absolute_error, depth=2)": 6.585264749864917,
+      "gradient_boosting(loss=absolute_error, depth=3)": 6.643009779520014
+    }
   },
+  "best_per_feature_set": {
+    "form": "ridge(alpha=10000)",
+    "form+availability": "ridge(alpha=10000)",
+    "availability": "random_forest(min_leaf=60)"
+  },
+  "chosen": [
+    "availability",
+    "random_forest(min_leaf=60)"
+  ],
   "rolling_baseline": "pts_avg_20",
-  "model": "ridge(alpha=10000)",
   "test": {
-    "model_mae": 6.250919939534651,
+    "games": 386,
+    "model_mae": 6.223020121899394,
     "baselines": {
       "pts_avg_3": {
         "mae": 6.985319516407599,
-        "reduction_pct": 10.513471504745631
+        "reduction_pct": 10.912877968111035
       },
       "pts_avg_5": {
         "mae": 6.492227979274611,
-        "reduction_pct": 3.7168756320680285
+        "reduction_pct": 4.146617436026901
       },
       "pts_avg_10": {
         "mae": 6.313471502590674,
-        "reduction_pct": 0.9907633705221519
+        "reduction_pct": 1.4326726691355818
       },
       "pts_avg_20": {
         "mae": 6.2483160621761655,
-        "reduction_pct": -0.04167326576591801
+        "reduction_pct": 0.40484412160101124
       },
       "pts_avg_season": {
         "mae": 6.194984000808199,
-        "reduction_pct": -0.9029230538634803
+        "reduction_pct": -0.4525616383761033
       }
     },
     "versus": {
       "pts_avg_20": {
         "reduction_ci95": [
-          -3.214740401626977,
-          2.5012767297564067
+          -2.3961099906645966,
+          2.7717860685328177
         ],
-        "players_improved": 6,
+        "players_improved": 5,
         "players": 10
       },
       "pts_avg_season": {
         "reduction_ci95": [
-          -2.7334156474549607,
-          0.20186433789983613
+          -2.0640583471361578,
+          0.8153231887377511
         ],
-        "players_improved": 4,
+        "players_improved": 5,
         "players": 10
       }
     },
     "hindsight_mae": 6.056647044631535
+  },
+  "test_mae_per_feature_set": {
+    "form": 6.250919939534651,
+    "form+availability": 6.238114342597118,
+    "availability": 6.223020121899394
+  },
+  "other_players": [
+    "Cade Cunningham",
+    "Devin Booker",
+    "Donovan Mitchell",
+    "Draymond Green",
+    "Kevin Durant",
+    "LeBron James",
+    "Stephen Curry",
+    "Tyrese Haliburton",
+    "Tyrese Maxey",
+    "Victor Wembanyama"
+  ],
+  "other_players_test": {
+    "games": 355,
+    "model_mae": 6.5391222632308486,
+    "baselines": {
+      "pts_avg_3": {
+        "mae": 7.405633802816902,
+        "reduction_pct": 11.700707362230844
+      },
+      "pts_avg_5": {
+        "mae": 7.074366197183098,
+        "reduction_pct": 7.565963070520365
+      },
+      "pts_avg_10": {
+        "mae": 6.689014084507042,
+        "reduction_pct": 2.2408656848752817
+      },
+      "pts_avg_20": {
+        "mae": 6.506056338028168,
+        "reduction_pct": -0.5082329983742806
+      },
+      "pts_avg_season": {
+        "mae": 6.504445509753542,
+        "reduction_pct": -0.5331238984984665
+      }
+    },
+    "versus": {
+      "pts_avg_20": {
+        "reduction_ci95": [
+          -3.623898050710113,
+          1.757853585624001
+        ],
+        "players_improved": 4,
+        "players": 10
+      },
+      "pts_avg_season": {
+        "reduction_ci95": [
+          -2.449255136745141,
+          1.0640905456775034
+        ],
+        "players_improved": 3,
+        "players": 10
+      }
+    },
+    "hindsight_mae": 6.238393842081064
   }
 }

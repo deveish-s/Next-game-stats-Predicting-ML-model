@@ -1,7 +1,7 @@
 """Train and evaluate a next-game points model against rolling-average baselines.
 
 The games are split by date. Everything before ``TEST_START`` is development data: the
-model type, its settings and the baseline window are all chosen there with
+model type, its settings, its inputs and the baseline window are all chosen there with
 expanding-window folds (train on the past, score the next block). The held-out games
 from ``TEST_START`` on are only scored with the choices already fixed.
 
@@ -28,7 +28,8 @@ from sklearn.preprocessing import StandardScaler
 
 from nba_points import config
 from nba_points.features import (
-    BASELINES, FEATURES, ROLLING_BASELINES, SEASON_BASELINE, build_features, load_game_logs,
+    BASELINES, FEATURE_SETS, ROLLING_BASELINES, SEASON_BASELINE, all_players,
+    build_features, load_game_logs, read_players,
 )
 
 TEST_START = "2024-01-15"  # roughly the second half of 2023-24
@@ -52,18 +53,25 @@ def candidates() -> dict:
     return models
 
 
-def fit(model, train: pd.DataFrame):
-    return model.fit(train[FEATURES], train["pts"] - train[SEASON_BASELINE])
+class PointsModel:
+    """One candidate: a feature set plus a regressor, predicting season average + adjustment."""
+
+    def __init__(self, feature_set: str, regressor_name: str):
+        self.features = FEATURE_SETS[feature_set]
+        self.regressor = candidates()[regressor_name]
+
+    def fit(self, rows: pd.DataFrame) -> "PointsModel":
+        self.regressor.fit(rows[self.features], rows["pts"] - rows[SEASON_BASELINE])
+        return self
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        return rows[SEASON_BASELINE].to_numpy() + self.regressor.predict(rows[self.features])
 
 
-def predict(model, rows: pd.DataFrame) -> np.ndarray:
-    return rows[SEASON_BASELINE].to_numpy() + model.predict(rows[FEATURES])
-
-
-def load_choice():
+def load_choice() -> PointsModel:
     """The unfitted model that won on the development folds, as recorded by --write."""
     metrics = json.loads((config.RESULTS_DIR / "metrics.json").read_text(encoding="utf-8"))
-    return candidates()[metrics["model"]]
+    return PointsModel(*metrics["chosen"])
 
 
 def mae(actual, predicted) -> float:
@@ -80,15 +88,19 @@ def dev_folds(dev: pd.DataFrame):
         yield dev[dev["game_date"] < start], dev[(dev["game_date"] >= start) & (dev["game_date"] < end)]
 
 
-def compare_on_dev(dev: pd.DataFrame) -> tuple[dict[str, float], dict[str, float]]:
-    """MAE over all fold predictions pooled, for every baseline and every candidate model."""
+def compare_on_dev(dev: pd.DataFrame) -> tuple[dict[str, float], dict[str, dict[str, float]]]:
+    """MAE over all fold predictions pooled: per baseline, and per feature set and regressor."""
     folds = list(dev_folds(dev))
     scored = pd.concat([valid for _, valid in folds])
     baseline_mae = {b: mae(scored["pts"], scored[b]) for b in BASELINES}
-    model_mae = {}
-    for name, model in candidates().items():
-        predicted = [predict(fit(model, train), valid) for train, valid in folds]
-        model_mae[name] = mae(scored["pts"], np.concatenate(predicted))
+    model_mae = {
+        feature_set: {
+            name: mae(scored["pts"], np.concatenate(
+                [PointsModel(feature_set, name).fit(train).predict(valid) for train, valid in folds]))
+            for name in candidates()
+        }
+        for feature_set in FEATURE_SETS
+    }
     return baseline_mae, model_mae
 
 
@@ -107,10 +119,10 @@ def improvement_interval(test: pd.DataFrame, model_error: np.ndarray, baseline_e
     return float(low), float(high)
 
 
-def evaluate_on_test(dev: pd.DataFrame, test: pd.DataFrame, model_name: str, rolling_baseline: str) -> dict:
-    predicted = predict(fit(candidates()[model_name], dev), test)
-    model_error = np.abs(test["pts"].to_numpy() - predicted)
-    out = {"model_mae": float(model_error.mean()), "baselines": {}, "versus": {}}
+def score(model: PointsModel, test: pd.DataFrame, rolling_baseline: str) -> dict:
+    """A fitted model against every baseline on games it was not trained on."""
+    model_error = np.abs(test["pts"].to_numpy() - model.predict(test))
+    out = {"games": len(test), "model_mae": float(model_error.mean()), "baselines": {}, "versus": {}}
     # Not a fair predictor: it knows each player's average over the test games themselves.
     # It shows how much of the miss is game-to-game swing that no average can remove.
     out["hindsight_mae"] = mae(test["pts"], test.groupby("player_id")["pts"].transform("mean"))
@@ -130,22 +142,49 @@ def evaluate_on_test(dev: pd.DataFrame, test: pd.DataFrame, model_name: str, rol
 
 
 def run(db_path: Path | str = config.DB_PATH, dev_only: bool = False) -> dict:
-    logs = load_game_logs(db_path=db_path)
+    players = read_players()
+    logs = load_game_logs(players, db_path)
     data = build_features(logs)
     dev, test = split(data)
     baseline_mae, model_mae = compare_on_dev(dev)
+    best = {fs: min(scores, key=scores.get) for fs, scores in model_mae.items()}
+    chosen = min(best, key=lambda fs: model_mae[fs][best[fs]])
+    rolling = min(ROLLING_BASELINES, key=baseline_mae.get)
     result = {
-        "players": sorted(logs["name"].unique()), "game_logs": len(logs), "usable_rows": len(data), "train_rows": len(dev), "test_rows": len(test),
-        "test_start": TEST_START,
+        "players": sorted(players), "game_logs": len(logs), "usable_rows": len(data),
+        "train_rows": len(dev), "test_rows": len(test), "test_start": TEST_START,
         "dev_baseline_mae": baseline_mae, "dev_model_mae": model_mae,
-        "rolling_baseline": min(ROLLING_BASELINES, key=baseline_mae.get), "model": min(model_mae, key=model_mae.get),
+        "best_per_feature_set": best, "chosen": [chosen, best[chosen]], "rolling_baseline": rolling,
     }
-    if not dev_only:
-        result["test"] = evaluate_on_test(dev, test, result["model"], result["rolling_baseline"])
+    if dev_only:
+        return result
+
+    fitted = {fs: PointsModel(fs, name).fit(dev) for fs, name in best.items()}
+    result["test"] = score(fitted[chosen], test, rolling)
+    result["test_mae_per_feature_set"] = {fs: mae(test["pts"], m.predict(test)) for fs, m in fitted.items()}
+    # A second opinion: the same fitted model on the later games of players it never trained on.
+    others = sorted(set(all_players(db_path)) - set(players))
+    if others:
+        _, other_test = split(build_features(load_game_logs(others, db_path)))
+        result["other_players"] = others
+        result["other_players_test"] = score(fitted[chosen], other_test, rolling)
     return result
 
 
+def _score_table(name: str, t: dict) -> list[str]:
+    lines = ["| predictor | MAE | model's reduction |", "|---|---|---|", f"| **{name}** | **{t['model_mae']:.3f}** | |"]
+    lines += [f"| {b} | {v['mae']:.3f} | {v['reduction_pct']:.1f}% |" for b, v in t["baselines"].items()]
+    lines += ["", f"- For scale: a player's own average over these {t['games']} games, known only in hindsight, "
+              f"still misses by {t['hindsight_mae']:.3f}."]
+    for b, v in t["versus"].items():
+        low, high = v["reduction_ci95"]
+        lines.append(f"- Against `{b}`: 95% interval for the reduction {low:.1f}% to {high:.1f}% (bootstrap over "
+                     f"players), better for {v['players_improved']} of {v['players']} players.")
+    return lines
+
+
 def to_markdown(r: dict) -> str:
+    chosen = " + ".join(f"`{part}`" for part in r["chosen"])
     lines = [
         "# Next-game points model", "",
         "Written by `nba-points-train --write`. MAE is the average miss in points; lower is better.", "",
@@ -153,22 +192,21 @@ def to_markdown(r: dict) -> str:
         f"- {r['game_logs']} game logs, {r['usable_rows']} usable after dropping each player's first few games",
         f"- trained on {r['train_rows']} games before {r['test_start']}; "
         f"{r['test_rows']} later games held out for the test",
-        f"- chosen on development folds: model `{r['model']}`, best rolling window `{r['rolling_baseline']}`", "",
-        "## Development folds (used to choose)", "", "| predictor | MAE |", "|---|---|",
+        f"- chosen on development folds: {chosen}, best rolling window `{r['rolling_baseline']}`", "",
+        "## Development folds (used to choose)", "", "| inputs | predictor | MAE |", "|---|---|---|",
     ]
-    dev = {**r["dev_baseline_mae"], **r["dev_model_mae"]}
-    lines += [f"| {name} | {value:.3f} |" for name, value in sorted(dev.items(), key=lambda kv: kv[1])]
+    dev = [("baseline", b, m) for b, m in r["dev_baseline_mae"].items()]
+    dev += [(fs, name, m) for fs, scores in r["dev_model_mae"].items() for name, m in scores.items()]
+    lines += [f"| {fs} | {name} | {m:.3f} |" for fs, name, m in sorted(dev, key=lambda row: row[2])]
     if "test" in r:
-        t = r["test"]
-        lines += ["", "## Held-out test games", "", "| predictor | MAE | model's reduction |", "|---|---|---|",
-                  f"| **{r['model']}** | **{t['model_mae']:.3f}** | |"]
-        lines += [f"| {b} | {v['mae']:.3f} | {v['reduction_pct']:.1f}% |" for b, v in t["baselines"].items()]
-        lines += ["", f"- For scale: a player's own average over these test games, known only in hindsight, "
-                  f"still misses by {t['hindsight_mae']:.3f}."]
-        for b, v in t["versus"].items():
-            low, high = v["reduction_ci95"]
-            lines.append(f"- Against `{b}`: 95% interval for the reduction {low:.1f}% to {high:.1f}% (bootstrap over "
-                         f"players), better for {v['players_improved']} of {v['players']} players.")
+        lines += ["", "## Held-out later games, same players", "", *_score_table("chosen model", r["test"]), "",
+                  "Best development model for each set of inputs, on the same games:", "",
+                  "| inputs | model | MAE |", "|---|---|---|"]
+        lines += [f"| {fs} | {r['best_per_feature_set'][fs]} | {m:.3f} |"
+                  for fs, m in r["test_mae_per_feature_set"].items()]
+    if "other_players_test" in r:
+        lines += ["", "## Held-out later games, players the model never trained on", "",
+                  f"{', '.join(r['other_players'])}", "", *_score_table("chosen model", r["other_players_test"])]
     return "\n".join(lines) + "\n"
 
 
