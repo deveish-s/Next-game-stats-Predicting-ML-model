@@ -1,0 +1,86 @@
+{
+  "players": [
+    "Anthony Edwards",
+    "Bam Adebayo",
+    "Giannis Antetokounmpo",
+    "Jalen Brunson",
+    "James Harden",
+    "Jayson Tatum",
+    "Klay Thompson",
+    "Luka Doncic",
+    "Nikola Jokic",
+    "Shai Gilgeous-Alexander"
+  ],
+  "game_logs": 1436,
+  "usable_rows": 1386,
+  "train_rows": 1000,
+  "test_rows": 386,
+  "test_start": "2024-01-15",
+  "dev_baseline_mae": {
+    "pts_avg_3": 7.534918276374443,
+    "pts_avg_5": 7.157503714710253,
+    "pts_avg_10": 6.68781575037147,
+    "pts_avg_20": 6.547919762258544,
+    "pts_avg_season": 6.491158981213219
+  },
+  "dev_model_mae": {
+    "ridge(alpha=100)": 6.725297511828533,
+    "ridge(alpha=300)": 6.657170774005814,
+    "ridge(alpha=1000)": 6.598176937069565,
+    "ridge(alpha=3000)": 6.558695905129105,
+    "ridge(alpha=10000)": 6.5305603545932005,
+    "random_forest(min_leaf=10)": 6.600910874937828,
+    "random_forest(min_leaf=30)": 6.588653534275593,
+    "random_forest(min_leaf=60)": 6.589401917270522,
+    "gradient_boosting(loss=squared_error, depth=2)": 6.6293454006064065,
+    "gradient_boosting(loss=squared_error, depth=3)": 6.658922176570129,
+    "gradient_boosting(loss=absolute_error, depth=2)": 6.594500964241666,
+    "gradient_boosting(loss=absolute_error, depth=3)": 6.626476894935882
+  },
+  "rolling_baseline": "pts_avg_20",
+  "model": "ridge(alpha=10000)",
+  "test": {
+    "model_mae": 6.250919939534651,
+    "baselines": {
+      "pts_avg_3": {
+        "mae": 6.985319516407599,
+        "reduction_pct": 10.513471504745631
+      },
+      "pts_avg_5": {
+        "mae": 6.492227979274611,
+        "reduction_pct": 3.7168756320680285
+      },
+      "pts_avg_10": {
+        "mae": 6.313471502590674,
+        "reduction_pct": 0.9907633705221519
+      },
+      "pts_avg_20": {
+        "mae": 6.2483160621761655,
+        "reduction_pct": -0.04167326576591801
+      },
+      "pts_avg_season": {
+        "mae": 6.194984000808199,
+        "reduction_pct": -0.9029230538634803
+      }
+    },
+    "versus": {
+      "pts_avg_20": {
+        "reduction_ci95": [
+          -3.214740401626977,
+          2.5012767297564067
+        ],
+        "players_improved": 6,
+        "players": 10
+      },
+      "pts_avg_season": {
+        "reduction_ci95": [
+          -2.7334156474549607,
+          0.20186433789983613
+        ],
+        "players_improved": 4,
+        "players": 10
+      }
+    },
+    "hindsight_mae": 6.056647044631535
+  }
+}
