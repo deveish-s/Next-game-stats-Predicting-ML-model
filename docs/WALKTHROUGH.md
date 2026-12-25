@@ -144,7 +144,7 @@ model to add, and their scores swing more, so every method misses by more.
 
 | inputs | MAE | gain over the strongest average |
 |---|---|---|
-| form | 4.588 | 1.5% |
+| form | 4.588 | 1.6% |
 | + who is out | 4.519 | 3.0% |
 | + minutes forecast | 4.506 | 3.3% |
 
@@ -175,7 +175,7 @@ Questions you may get:
 - **Did you look at the test season while building?** No model was scored on it until the choices were
   fixed. The one overlap is that the data file contains it, so the cleaning code was checked on it.
 - **Is using who sat out cheating?** Only if it wasn't known beforehand. It usually is. Without it the model
-  still wins, by 1.5%.
+  still wins, by 1.6%.
 - **Why did the simple model win?** The features already do the hard work, and the remaining effects are
   small and mostly add up.
 - **What would you do next?** Compare against sportsbook lines, which already include injuries and expected
