@@ -11,7 +11,7 @@ trained model beats simple averages.
 | **trained model** | **4.51** | **5.13** | **6.30** |
 | last 10 games | 4.75 | 5.38 | 6.63 |
 | last 20 games | 4.72 | 5.34 | 6.53 |
-| season average so far | 4.69 | 5.31 | 6.39 |
+| season average so far | 4.69 | 5.31 | 6.38 |
 | recency-weighted average (the strongest) | 4.66 | 5.27 | 6.44 |
 | **model's gain over the last 20 games** | **4.6%** | **3.9%** | **3.5%** |
 | **model's gain over the strongest average** | **3.3%** | **2.6%** | **2.2%** |
@@ -71,7 +71,7 @@ came from NBA.com, match this source on points and shots.
 
 - **Who is out comes from who actually sat**, on the assumption that it was known before tip-off. That is
   usually true, but late decisions make it slightly generous to the model. Without any availability
-  information the model still beats the strongest average, by 1.5% instead of 3.3%.
+  information the model still beats the strongest average, by 1.6% instead of 3.3%.
 - It only covers games the player appears in, so a prediction assumes they play.
 - It doesn't know about minutes limits, starting lineups announced that night, or betting lines. A
   sportsbook's points line would be a much harder test than an average.
